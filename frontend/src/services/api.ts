@@ -1,0 +1,145 @@
+import { AdminStats, AdminUserSummary, Order, OrderStatus, Product, ShippingInfo, User, UserRole } from '../types';
+
+const API_BASE = import.meta.env.VITE_API_URL || '/api';
+const TOKEN_KEY = 'veloshop_token';
+
+export function getStoredToken(): string | null {
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+export function setStoredToken(token: string | null): void {
+  if (token) {
+    localStorage.setItem(TOKEN_KEY, token);
+  } else {
+    localStorage.removeItem(TOKEN_KEY);
+  }
+}
+
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const token = getStoredToken();
+  const headers = new Headers(options.headers);
+  headers.set('Content-Type', 'application/json');
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  const response = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers,
+  });
+
+  const data = (await response.json().catch(() => ({}))) as { message?: string } & T;
+  if (!response.ok) {
+    throw new Error(data.message || 'Đã có lỗi xảy ra khi kết nối máy chủ.');
+  }
+  return data;
+}
+
+export const authApi = {
+  login(email: string, password: string) {
+    return request<{ token: string; user: User }>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    });
+  },
+  register(name: string, email: string, password: string) {
+    return request<{ token: string; user: User }>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ name, email, password }),
+    });
+  },
+  me() {
+    return request<{ user: User }>('/auth/me');
+  },
+};
+
+export interface ProductQuery {
+  search?: string;
+  category?: string;
+  sort?: string;
+}
+
+export interface CreateProductPayload {
+  name: string;
+  description: string;
+  price: number;
+  originalPrice?: number;
+  category: string;
+  imageUrl: string;
+  stock: number;
+  featured?: boolean;
+}
+
+export const productsApi = {
+  list(query: ProductQuery = {}) {
+    const params = new URLSearchParams();
+    if (query.search) params.set('search', query.search);
+    if (query.category && query.category !== 'all') params.set('category', query.category);
+    if (query.sort) params.set('sort', query.sort);
+    const qs = params.toString();
+    return request<{ products: Product[]; total: number }>(`/products${qs ? `?${qs}` : ''}`);
+  },
+  categories() {
+    return request<{ categories: string[] }>('/products/categories');
+  },
+  create(payload: CreateProductPayload) {
+    return request<{ product: Product }>('/products', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+  update(id: string, payload: Partial<Omit<CreateProductPayload, 'originalPrice'> & { originalPrice?: number | null }>) {
+    return request<{ product: Product }>(`/products/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
+  remove(id: string) {
+    return request<{ message: string }>(`/products/${id}`, {
+      method: 'DELETE',
+    });
+  },
+};
+
+export interface CreateOrderPayload {
+  customerEmail: string;
+  shipping: ShippingInfo;
+  paymentMethod: 'cod' | 'bank_transfer';
+  items: { productId: string; quantity: number }[];
+}
+
+export const ordersApi = {
+  create(payload: CreateOrderPayload) {
+    return request<{ order: Order }>('/orders', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+  myOrders() {
+    return request<{ orders: Order[] }>('/orders/my');
+  },
+  allOrders() {
+    return request<{ orders: Order[] }>('/orders');
+  },
+  updateStatus(id: string, status: OrderStatus) {
+    return request<{ order: Order }>(`/orders/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    });
+  },
+};
+
+export const adminApi = {
+  stats() {
+    return request<{ stats: AdminStats }>('/admin/stats');
+  },
+  users() {
+    return request<{ users: AdminUserSummary[] }>('/admin/users');
+  },
+  updateUserRole(id: string, role: UserRole) {
+    return request<{ user: User }>(`/admin/users/${id}/role`, {
+      method: 'PATCH',
+      body: JSON.stringify({ role }),
+    });
+  },
+};

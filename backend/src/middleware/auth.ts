@@ -2,14 +2,16 @@ import { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { JwtPayload } from '../types';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-in-production';
+function getJwtSecret(): string {
+  return process.env.JWT_SECRET || 'dev-secret-change-in-production';
+}
 
 export interface AuthenticatedRequest extends Request {
   user?: JwtPayload;
 }
 
 export function signToken(payload: JwtPayload): string {
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' });
+  return jwt.sign(payload, getJwtSecret(), { expiresIn: '7d' });
 }
 
 function extractBearerToken(req: Request): string | null {
@@ -28,7 +30,7 @@ export function optionalAuth(req: AuthenticatedRequest, _res: Response, next: Ne
   }
 
   try {
-    req.user = jwt.verify(token, JWT_SECRET) as JwtPayload;
+    req.user = jwt.verify(token, getJwtSecret()) as JwtPayload;
   } catch {
     // Invalid token is ignored for optionalAuth routes
   }
@@ -43,7 +45,7 @@ export function requireAuth(req: AuthenticatedRequest, res: Response, next: Next
   }
 
   try {
-    req.user = jwt.verify(token, JWT_SECRET) as JwtPayload;
+    req.user = jwt.verify(token, getJwtSecret()) as JwtPayload;
     next();
   } catch {
     res.status(401).json({ message: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn.' });

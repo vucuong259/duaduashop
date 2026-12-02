@@ -224,7 +224,7 @@ export function AdminView({
         <div className="admin-sidebar-brand">
           <ShieldCheck size={20} />
           <div>
-            <strong>VeloShop Admin</strong>
+            <strong>DuaDuaShop Admin</strong>
             <span>{user.name}</span>
           </div>
         </div>

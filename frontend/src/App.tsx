@@ -188,7 +188,7 @@ function StorefrontApp() {
 
       <footer className="footer">
         <div className="container footer-inner">
-          <span>© {new Date().getFullYear()} VeloShop — Node.js TypeScript & React</span>
+          <span>© {new Date().getFullYear()} DuaDuaShop — Node.js TypeScript & React</span>
           <span>Hỗ trợ COD & Chuyển khoản</span>
         </div>
       </footer>

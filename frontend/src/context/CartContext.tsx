@@ -1,7 +1,7 @@
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
 import { CartItem, Product } from '../types';
 
-const CART_STORAGE_KEY = 'veloshop_cart';
+const CART_STORAGE_KEY = 'duaduashop_cart';
 export const FREE_SHIPPING_THRESHOLD = 1000000;
 export const STANDARD_SHIPPING_FEE = 30000;
 

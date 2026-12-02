@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { ProductModel } from '../models/Product';
 import { UserModel } from '../models/User';
+import { UserRole } from '../types';
 
 const SEED_PRODUCTS = [
   {
@@ -127,21 +128,34 @@ const SEED_PRODUCTS = [
 export async function seedDatabase(): Promise<void> {
   const userCount = await UserModel.countDocuments();
   if (userCount === 0) {
-    await UserModel.insertMany([
+    const adminEmail = (process.env.ADMIN_EMAIL || 'admin@duaduashop.vn').trim().toLowerCase();
+    const adminPassword = process.env.ADMIN_PASSWORD || 'admin123';
+
+    const usersToSeed: {
+      name: string;
+      email: string;
+      passwordHash: string;
+      role: UserRole;
+    }[] = [
       {
         name: 'Quản trị viên',
-        email: 'admin@veloshop.vn',
-        passwordHash: await bcrypt.hash('admin123', 10),
+        email: adminEmail,
+        passwordHash: await bcrypt.hash(adminPassword, 10),
         role: 'admin',
       },
-      {
+    ];
+
+    if (process.env.NODE_ENV !== 'production') {
+      usersToSeed.push({
         name: 'Nguyễn Minh Anh',
-        email: 'customer@veloshop.vn',
+        email: 'customer@duaduashop.vn',
         passwordHash: await bcrypt.hash('customer123', 10),
         role: 'customer',
-      },
-    ]);
-    console.log('Seeded default users into MongoDB.');
+      });
+    }
+
+    await UserModel.insertMany(usersToSeed);
+    console.log(`Seeded initial users (${adminEmail}) into MongoDB.`);
   }
 
   const productCount = await ProductModel.countDocuments();

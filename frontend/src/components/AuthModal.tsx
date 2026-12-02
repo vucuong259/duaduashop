@@ -129,14 +129,14 @@ export function AuthModal({ open, onClose }: AuthModalProps) {
             <button
               type="button"
               className="btn btn-secondary btn-sm"
-              onClick={() => fillDemo('customer@veloshop.vn', 'customer123')}
+              onClick={() => fillDemo('customer@duaduashop.vn', 'customer123')}
             >
               Khách hàng
             </button>
             <button
               type="button"
               className="btn btn-secondary btn-sm"
-              onClick={() => fillDemo('admin@veloshop.vn', 'admin123')}
+              onClick={() => fillDemo('admin@duaduashop.vn', 'admin123')}
             >
               Quản trị viên
             </button>

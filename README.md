@@ -1,4 +1,4 @@
-# VeloShop — Website Thương Mại Điện Tử Cơ Bản
+# DuaDuaShop — Website Thương Mại Điện Tử Cơ Bản
 
 Dự án website thương mại điện tử cơ bản gồm **Backend (Node.js + TypeScript + Express + MongoDB/Mongoose)** và **Frontend (React + TypeScript + Vite)**.
 
@@ -56,7 +56,7 @@ ecommerce-app/
 ## Yêu cầu môi trường & Cách chạy
 
 1. Đảm bảo đã cài đặt **Node.js** (18+) và có một **MongoDB** đang chạy:
-   - **MongoDB Local:** Mặc định `backend/.env` dùng `MONGODB_URI=mongodb://127.0.0.1:27017/veloshop`.
+   - **MongoDB Local:** Mặc định `backend/.env` dùng `MONGODB_URI=mongodb://127.0.0.1:27017/duaduashop`.
    - **MongoDB Atlas (Cloud):** Sửa `MONGODB_URI` trong `backend/.env` thành connection string Atlas của bạn.
 2. Cài đặt thư viện cho cả backend và frontend:
 
@@ -100,5 +100,5 @@ docker compose down      # Dừng các container
 
 ## Tài khoản dùng thử (Seed sẵn)
 
-- **Khách hàng:** `customer@veloshop.vn` / `customer123`
-- **Quản trị viên:** `admin@veloshop.vn` / `admin123`
+- **Khách hàng:** `customer@duaduashop.vn` / `customer123`
+- **Quản trị viên:** `admin@duaduashop.vn` / `admin123`

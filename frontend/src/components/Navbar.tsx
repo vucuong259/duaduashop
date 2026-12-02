@@ -35,7 +35,7 @@ export function Navbar({
           <span className="brand-icon">
             <ShoppingBag size={20} />
           </span>
-          <span className="brand-text">VeloShop</span>
+          <span className="brand-text">DuaDuaShop</span>
         </button>
 
         <div className="search-box">

@@ -1,7 +1,7 @@
 services:
   mongo:
     image: mongo:7
-    container_name: veloshop-mongo
+    container_name: duaduashop-mongo
     restart: unless-stopped
     ports:
       - '27017:27017'
@@ -18,15 +18,16 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: veloshop-backend
+    container_name: duaduashop-backend
     restart: unless-stopped
     ports:
       - '4000:4000'
     environment:
+      NODE_ENV: development
       PORT: 4000
       JWT_SECRET: ${JWT_SECRET:-dev-secret-change-in-production}
       CORS_ORIGIN: http://localhost:5173,http://localhost:8080
-      MONGODB_URI: mongodb://mongo:27017/veloshop
+      MONGODB_URI: mongodb://mongo:27017/duaduashop
     depends_on:
       mongo:
         condition: service_healthy
@@ -35,7 +36,7 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-    container_name: veloshop-frontend
+    container_name: duaduashop-frontend
     restart: unless-stopped
     ports:
       - '5173:80'
@@ -44,7 +45,7 @@ services:
 
   mongo-express:
     image: mongo-express:latest
-    container_name: veloshop-mongo-express
+    container_name: duaduashop-mongo-express
     restart: unless-stopped
     ports:
       - '8081:8081'

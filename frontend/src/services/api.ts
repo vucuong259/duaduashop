@@ -1,7 +1,7 @@
 import { AdminStats, AdminUserSummary, Order, OrderStatus, Product, ShippingInfo, User, UserRole } from '../types';
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
-const TOKEN_KEY = 'veloshop_token';
+const TOKEN_KEY = 'duaduashop_token';
 
 export function getStoredToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);

@@ -3,6 +3,7 @@ import express, { NextFunction, Request, Response } from 'express';
 import { getDatabaseStatus } from './config/database';
 import adminRoutes from './routes/admin';
 import authRoutes from './routes/auth';
+import landingPageRoutes from './routes/landingPages';
 import orderRoutes from './routes/orders';
 import productRoutes from './routes/products';
 
@@ -34,6 +35,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/landing-pages', landingPageRoutes);
 
 app.use((_req, res) => {
   res.status(404).json({ message: 'API endpoint không tồn tại.' });

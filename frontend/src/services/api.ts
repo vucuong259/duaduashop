@@ -1,4 +1,15 @@
-import { AdminStats, AdminUserSummary, Order, OrderStatus, Product, ShippingInfo, User, UserRole } from '../types';
+import {
+  AdminStats,
+  AdminUserSummary,
+  LandingPage,
+  Order,
+  OrderStatus,
+  Product,
+  RenderedLandingPageResponse,
+  ShippingInfo,
+  User,
+  UserRole,
+} from '../types';
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
 const TOKEN_KEY = 'duaduashop_token';
@@ -141,5 +152,42 @@ export const adminApi = {
       method: 'PATCH',
       body: JSON.stringify({ role }),
     });
+  },
+};
+
+export interface LandingPagePayload {
+  title: string;
+  slug: string;
+  htmlTemplate: string;
+  defaultVariables: Record<string, string>;
+  published: boolean;
+}
+
+export const landingPagesApi = {
+  list() {
+    return request<{ landingPages: LandingPage[] }>('/landing-pages');
+  },
+  create(payload: LandingPagePayload) {
+    return request<{ landingPage: LandingPage }>('/landing-pages', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+  update(id: string, payload: Partial<LandingPagePayload>) {
+    return request<{ landingPage: LandingPage }>(`/landing-pages/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
+  remove(id: string) {
+    return request<{ message: string }>(`/landing-pages/${id}`, {
+      method: 'DELETE',
+    });
+  },
+  getPublic(slug: string, queryString: string) {
+    const qs = queryString ? (queryString.startsWith('?') ? queryString : `?${queryString}`) : '';
+    return request<RenderedLandingPageResponse>(
+      `/landing-pages/public/${encodeURIComponent(slug)}${qs}`
+    );
   },
 };

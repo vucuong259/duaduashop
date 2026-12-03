@@ -3,6 +3,7 @@ import { AdminView } from './components/AdminView';
 import { AuthModal } from './components/AuthModal';
 import { CartDrawer } from './components/CartDrawer';
 import { CheckoutModal } from './components/CheckoutModal';
+import { LandingPageView } from './components/LandingPageView';
 import { ActiveView, Navbar } from './components/Navbar';
 import { OrdersView } from './components/OrdersView';
 import { ProductCard } from './components/ProductCard';
@@ -12,6 +13,19 @@ import { CartProvider } from './context/CartContext';
 import { productsApi } from './services/api';
 import { Product } from './types';
 
+function getLandingRoute(): { slug: string; search: string } | null {
+  if (typeof window === 'undefined') return null;
+  if (window.location.pathname.startsWith('/lp/')) {
+    const slug = decodeURIComponent(
+      window.location.pathname.slice('/lp/'.length).replace(/\/+$/, '')
+    );
+    if (slug) {
+      return { slug, search: window.location.search };
+    }
+  }
+  return null;
+}
+
 function getInitialView(): ActiveView {
   if (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')) {
     return 'admin';
@@ -20,6 +34,9 @@ function getInitialView(): ActiveView {
 }
 
 function StorefrontApp() {
+  const [landingRoute, setLandingRoute] = useState<{ slug: string; search: string } | null>(
+    getLandingRoute
+  );
   const [activeView, setActiveView] = useState<ActiveView>(getInitialView);
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
@@ -36,15 +53,24 @@ function StorefrontApp() {
   const [toast, setToast] = useState<string | null>(null);
 
   const navigateView = useCallback((view: ActiveView) => {
+    setLandingRoute(null);
     setActiveView(view);
     const targetPath = view === 'admin' ? '/admin' : '/';
-    if (window.location.pathname !== targetPath) {
+    if (window.location.pathname !== targetPath || window.location.search) {
       window.history.pushState(null, '', targetPath);
     }
   }, []);
 
+  const navigateToLanding = useCallback((slug: string, queryString = '') => {
+    const qs = queryString ? (queryString.startsWith('?') ? queryString : `?${queryString}`) : '';
+    const targetUrl = `/lp/${encodeURIComponent(slug)}${qs}`;
+    window.history.pushState(null, '', targetUrl);
+    setLandingRoute({ slug, search: qs });
+  }, []);
+
   useEffect(() => {
     function handlePopState() {
+      setLandingRoute(getLandingRoute());
       setActiveView(getInitialView());
     }
     window.addEventListener('popstate', handlePopState);
@@ -85,6 +111,16 @@ function StorefrontApp() {
       setToast((current) => (current === message ? null : current));
     }, 2600);
   }, []);
+
+  if (landingRoute) {
+    return (
+      <LandingPageView
+        slug={landingRoute.slug}
+        search={landingRoute.search}
+        onBackToShop={() => navigateView('shop')}
+      />
+    );
+  }
 
   return (
     <div className="app-shell">
@@ -182,6 +218,7 @@ function StorefrontApp() {
             onExitAdmin={() => navigateView('shop')}
             onOpenAuth={() => setAuthOpen(true)}
             onNotify={showToast}
+            onOpenLandingPage={navigateToLanding}
           />
         )}
       </main>

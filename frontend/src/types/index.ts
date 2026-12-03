@@ -78,3 +78,28 @@ export interface AdminStats {
   lowStockProducts: Product[];
   recentOrders: Order[];
 }
+
+export interface LandingPage {
+  id: string;
+  title: string;
+  slug: string;
+  htmlTemplate: string;
+  defaultVariables: Record<string, string>;
+  published: boolean;
+  views: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RenderedLandingPageResponse {
+  landingPage: {
+    id: string;
+    title: string;
+    slug: string;
+    published: boolean;
+    views: number;
+    updatedAt: string;
+  };
+  variables: Record<string, string>;
+  renderedHtml: string;
+}

@@ -5,6 +5,7 @@ import {
   DollarSign,
   Eye,
   LayoutDashboard,
+  LayoutTemplate,
   PackageCheck,
   Pencil,
   Plus,
@@ -19,6 +20,7 @@ import { useAuth } from '../context/AuthContext';
 import { adminApi, ordersApi, productsApi } from '../services/api';
 import { AdminStats, AdminUserSummary, Order, OrderStatus, Product, UserRole } from '../types';
 import { FALLBACK_IMAGE, formatCurrency, formatDate } from '../utils/format';
+import { LandingPagesPanel } from './admin/LandingPagesPanel';
 import { OrderDetailModal } from './admin/OrderDetailModal';
 import { ProductFormModal } from './admin/ProductFormModal';
 
@@ -28,9 +30,10 @@ interface AdminViewProps {
   onExitAdmin: () => void;
   onOpenAuth: () => void;
   onNotify: (message: string) => void;
+  onOpenLandingPage: (slug: string, queryString?: string) => void;
 }
 
-type AdminSection = 'overview' | 'products' | 'orders' | 'users';
+type AdminSection = 'overview' | 'products' | 'orders' | 'users' | 'landing';
 
 const ORDER_STATUSES: { value: OrderStatus; label: string }[] = [
   { value: 'pending', label: 'Chờ xác nhận' },
@@ -54,6 +57,7 @@ export function AdminView({
   onExitAdmin,
   onOpenAuth,
   onNotify,
+  onOpenLandingPage,
 }: AdminViewProps) {
   const { user, loading: authLoading } = useAuth();
   const [section, setSection] = useState<AdminSection>('overview');
@@ -261,6 +265,14 @@ export function AdminView({
           >
             <Users size={17} />
             <span>Người dùng</span>
+          </button>
+          <button
+            type="button"
+            className={section === 'landing' ? 'active' : ''}
+            onClick={() => setSection('landing')}
+          >
+            <LayoutTemplate size={17} />
+            <span>Landing Page</span>
           </button>
         </nav>
 
@@ -706,6 +718,10 @@ export function AdminView({
               )}
             </div>
           </div>
+        )}
+
+        {section === 'landing' && (
+          <LandingPagesPanel onNotify={onNotify} onOpenLandingPage={onOpenLandingPage} />
         )}
       </div>
 

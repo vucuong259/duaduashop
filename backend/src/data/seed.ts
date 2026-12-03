@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import { LandingPageModel } from '../models/LandingPage';
 import { ProductModel } from '../models/Product';
 import { UserModel } from '../models/User';
 import { UserRole } from '../types';
@@ -162,5 +163,143 @@ export async function seedDatabase(): Promise<void> {
   if (productCount === 0) {
     await ProductModel.insertMany(SEED_PRODUCTS);
     console.log(`Seeded ${SEED_PRODUCTS.length} sample products into MongoDB.`);
+  }
+
+  const landingPageCount = await LandingPageModel.countDocuments();
+  if (landingPageCount === 0) {
+    await LandingPageModel.create({
+      title: 'Flash Sale Cuối Tuần',
+      slug: 'flash-sale',
+      published: true,
+      defaultVariables: {
+        ten_khach: 'Bạn',
+        giam_gia: '30%',
+        ma_coupon: 'DUADUA30',
+        san_pham: 'Tai nghe Bluetooth ANC Pro',
+        gia_uu_dai: '1.390.000đ',
+        cta_text: 'Mua ngay tại DuaDuaShop',
+      },
+      htmlTemplate: `<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{page_title}} — {{site_name}}</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 55%, #2563eb 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .card {
+      max-width: 780px;
+      width: 100%;
+      background: rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 24px;
+      padding: 40px 32px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+    }
+    .badge {
+      display: inline-block;
+      background: #f59e0b;
+      color: #0f172a;
+      font-weight: 800;
+      font-size: 13px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 6px 14px;
+      border-radius: 999px;
+      margin-bottom: 18px;
+    }
+    h1 {
+      font-size: clamp(28px, 5vw, 44px);
+      line-height: 1.15;
+      margin-bottom: 14px;
+    }
+    .highlight { color: #fde047; }
+    p.lead {
+      font-size: 17px;
+      line-height: 1.6;
+      color: #e2e8f0;
+      margin-bottom: 26px;
+    }
+    .offer-box {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px;
+      margin-bottom: 28px;
+    }
+    .offer-item {
+      background: rgba(15, 23, 42, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .offer-label { font-size: 12px; color: #94a3b8; text-transform: uppercase; }
+    .offer-val { font-size: 20px; font-weight: 700; margin-top: 4px; color: #ffffff; }
+    .actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+    .btn-primary {
+      display: inline-block;
+      background: #fde047;
+      color: #0f172a;
+      text-decoration: none;
+      font-weight: 700;
+      padding: 14px 26px;
+      border-radius: 12px;
+      transition: transform 0.15s ease;
+    }
+    .btn-primary:hover { transform: translateY(-2px); }
+    .btn-ghost {
+      display: inline-block;
+      color: #e2e8f0;
+      text-decoration: none;
+      padding: 14px 18px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <span class="badge">Ưu đãi độc quyền • Giảm {{giam_gia}}</span>
+    <h1>Chào <span class="highlight">{{ten_khach}}</span>, săn deal {{san_pham}} ngay hôm nay!</h1>
+    <p class="lead">
+      {{site_name}} dành riêng cho bạn mức giá ưu đãi chỉ <strong>{{gia_uu_dai}}</strong>.
+      Nhập mã giảm giá bên dưới khi thanh toán để nhận ưu đãi ngay lập tức.
+    </p>
+
+    <div class="offer-box">
+      <div class="offer-item">
+        <div class="offer-label">Sản phẩm nổi bật</div>
+        <div class="offer-val">{{san_pham}}</div>
+      </div>
+      <div class="offer-item">
+        <div class="offer-label">Giá đặc biệt</div>
+        <div class="offer-val highlight">{{gia_uu_dai}}</div>
+      </div>
+      <div class="offer-item">
+        <div class="offer-label">Mã giảm giá</div>
+        <div class="offer-val">{{ma_coupon}}</div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <a class="btn-primary" href="/" target="_top">{{cta_text}}</a>
+      <a class="btn-ghost" href="/" target="_top">Xem tất cả sản phẩm</a>
+    </div>
+  </main>
+</body>
+</html>`,
+    });
+    console.log('Seeded sample landing page (flash-sale) into MongoDB.');
   }
 }

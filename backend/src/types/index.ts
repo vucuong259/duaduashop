@@ -24,6 +24,7 @@ export interface Product {
   description: string;
   price: number;
   originalPrice?: number;
+  categoryId?: string;
   category: string;
   imageUrl: string;
   stock: number;
@@ -51,13 +52,23 @@ export interface ShippingInfo {
   note?: string;
 }
 
+export type OrderChannel = 'web' | 'pos' | 'social' | 'landing_page';
+export type PaymentMethod = 'cod' | 'bank_transfer' | 'cash';
+export type PaymentStatus = 'unpaid' | 'paid' | 'refunded';
+
 export interface Order {
   id: string;
   orderCode: string;
   userId?: string;
+  customerProfileId?: string;
   customerEmail: string;
   shipping: ShippingInfo;
-  paymentMethod: 'cod' | 'bank_transfer';
+  channel: OrderChannel;
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
+  couponId?: string;
+  couponCode?: string;
+  discountAmount: number;
   items: OrderItem[];
   subtotal: number;
   shippingFee: number;

@@ -7,6 +7,7 @@ export interface ProductDocument extends Document {
   description: string;
   price: number;
   originalPrice?: number;
+  categoryId?: mongoose.Types.ObjectId;
   category: string;
   imageUrl: string;
   stock: number;
@@ -24,6 +25,7 @@ const productSchema = new Schema<ProductDocument>(
     description: { type: String, required: true, trim: true },
     price: { type: Number, required: true, min: 0 },
     originalPrice: { type: Number, min: 0 },
+    categoryId: { type: Schema.Types.ObjectId, ref: 'Category', index: true },
     category: { type: String, required: true, trim: true, index: true },
     imageUrl: { type: String, required: true, trim: true },
     stock: { type: Number, required: true, min: 0 },
@@ -44,6 +46,7 @@ export function serializeProduct(doc: ProductDocument): Product {
     description: doc.description,
     price: doc.price,
     originalPrice: doc.originalPrice,
+    categoryId: doc.categoryId?.toString(),
     category: doc.category,
     imageUrl: doc.imageUrl,
     stock: doc.stock,

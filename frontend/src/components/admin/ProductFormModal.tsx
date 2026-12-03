@@ -1,7 +1,9 @@
 import { X } from 'lucide-react';
 import { FormEvent, useEffect, useState } from 'react';
 import { productsApi } from '../../services/api';
+import { masterDataApi } from '../../services/erpApi';
 import { Product } from '../../types';
+import { CategoryItem } from '../../types/erp';
 import { FALLBACK_IMAGE } from '../../utils/format';
 
 interface ProductFormModalProps {
@@ -21,6 +23,8 @@ export function ProductFormModal({
   onSaved,
 }: ProductFormModalProps) {
   const [name, setName] = useState('');
+  const [categories, setCategories] = useState<CategoryItem[]>([]);
+  const [categoryId, setCategoryId] = useState('');
   const [category, setCategory] = useState('Điện tử');
   const [price, setPrice] = useState('');
   const [originalPrice, setOriginalPrice] = useState('');
@@ -33,9 +37,40 @@ export function ProductFormModal({
 
   useEffect(() => {
     if (!open) return;
+    let cancelled = false;
+    masterDataApi
+      .getOverview()
+      .then((res) => {
+        if (cancelled) return;
+        setCategories(res.categories);
+        const matched =
+          (editingProduct?.categoryId &&
+            res.categories.find((c) => c.id === editingProduct.categoryId)) ||
+          (editingProduct?.category &&
+            res.categories.find(
+              (c) => c.name.toLowerCase() === editingProduct.category.toLowerCase(),
+            )) ||
+          res.categories.find((c) => c.active) ||
+          res.categories[0];
+        if (matched) {
+          setCategoryId(matched.id);
+          setCategory(matched.name);
+        }
+      })
+      .catch(() => {
+        // Fallback to manual category text if master data endpoint is temporarily unreachable
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, editingProduct]);
+
+  useEffect(() => {
+    if (!open) return;
     setError(null);
     if (editingProduct) {
       setName(editingProduct.name);
+      setCategoryId(editingProduct.categoryId || '');
       setCategory(editingProduct.category);
       setPrice(String(editingProduct.price));
       setOriginalPrice(editingProduct.originalPrice ? String(editingProduct.originalPrice) : '');
@@ -65,10 +100,13 @@ export function ProductFormModal({
     const parsedOriginal = originalPrice.trim() ? Number(originalPrice) : undefined;
 
     try {
+      const selectedCat = categories.find((c) => c.id === categoryId);
+      const resolvedCategory = selectedCat?.name || category;
       if (editingProduct) {
         await productsApi.update(editingProduct.id, {
           name,
-          category,
+          categoryId: categoryId || undefined,
+          category: resolvedCategory,
           price: Number(price),
           originalPrice: parsedOriginal ?? null,
           stock: Number(stock),
@@ -80,7 +118,8 @@ export function ProductFormModal({
       } else {
         await productsApi.create({
           name,
-          category,
+          categoryId: categoryId || undefined,
+          category: resolvedCategory,
           price: Number(price),
           originalPrice: parsedOriginal,
           stock: Number(stock),
@@ -123,12 +162,33 @@ export function ProductFormModal({
             </div>
             <div className="form-group">
               <label htmlFor="prod-category">Danh mục</label>
-              <input
-                id="prod-category"
-                required
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-              />
+              {categories.length > 0 ? (
+                <select
+                  id="prod-category"
+                  required
+                  value={categoryId}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    setCategoryId(nextId);
+                    const matched = categories.find((c) => c.id === nextId);
+                    if (matched) setCategory(matched.name);
+                  }}
+                >
+                  {categories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.name}
+                      {cat.active ? '' : ' (Ngưng dùng)'}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  id="prod-category"
+                  required
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                />
+              )}
             </div>
           </div>
 

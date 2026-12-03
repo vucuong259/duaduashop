@@ -1,10 +1,15 @@
 import {
   AdminStats,
   AdminUserSummary,
+  Coupon,
   LandingPage,
   Order,
+  OrderChannel,
   OrderStatus,
+  PaymentMethod,
+  PaymentStatus,
   Product,
+  ProductReview,
   RenderedLandingPageResponse,
   ShippingInfo,
   User,
@@ -26,7 +31,7 @@ export function setStoredToken(token: string | null): void {
   }
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getStoredToken();
   const headers = new Headers(options.headers);
   headers.set('Content-Type', 'application/json');
@@ -75,7 +80,8 @@ export interface CreateProductPayload {
   description: string;
   price: number;
   originalPrice?: number;
-  category: string;
+  categoryId?: string;
+  category?: string;
   imageUrl: string;
   stock: number;
   featured?: boolean;
@@ -115,7 +121,9 @@ export const productsApi = {
 export interface CreateOrderPayload {
   customerEmail: string;
   shipping: ShippingInfo;
-  paymentMethod: 'cod' | 'bank_transfer';
+  channel?: OrderChannel;
+  paymentMethod: PaymentMethod;
+  couponCode?: string;
   items: { productId: string; quantity: number }[];
 }
 
@@ -126,8 +134,24 @@ export const ordersApi = {
       body: JSON.stringify(payload),
     });
   },
+  createPos(
+    payload: CreateOrderPayload & {
+      paymentStatus: 'paid' | 'unpaid';
+      markDelivered: boolean;
+    }
+  ) {
+    return request<{ order: Order }>('/orders/pos', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
   myOrders() {
     return request<{ orders: Order[] }>('/orders/my');
+  },
+  cancelMyOrder(id: string) {
+    return request<{ order: Order }>(`/orders/${id}/cancel`, {
+      method: 'POST',
+    });
   },
   allOrders() {
     return request<{ orders: Order[] }>('/orders');
@@ -136,6 +160,71 @@ export const ordersApi = {
     return request<{ order: Order }>(`/orders/${id}/status`, {
       method: 'PATCH',
       body: JSON.stringify({ status }),
+    });
+  },
+  updatePayment(id: string, paymentStatus: PaymentStatus) {
+    return request<{ order: Order }>(`/orders/${id}/payment`, {
+      method: 'PATCH',
+      body: JSON.stringify({ paymentStatus }),
+    });
+  },
+};
+
+export const couponsApi = {
+  validate(code: string, subtotal: number) {
+    return request<{ valid: boolean; coupon: Coupon; discountAmount: number }>(
+      '/coupons/validate',
+      {
+        method: 'POST',
+        body: JSON.stringify({ code, subtotal }),
+      }
+    );
+  },
+  list() {
+    return request<{ coupons: Coupon[] }>('/coupons');
+  },
+  create(payload: {
+    code: string;
+    description: string;
+    discountType: 'percent' | 'fixed';
+    discountValue: number;
+    minOrderValue: number;
+    maxDiscount?: number;
+    usageLimit?: number;
+    active: boolean;
+    expiresAt?: string;
+  }) {
+    return request<{ coupon: Coupon }>('/coupons', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+  update(id: string, payload: Partial<{ active: boolean }>) {
+    return request<{ coupon: Coupon }>(`/coupons/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
+  remove(id: string) {
+    return request<{ message: string }>(`/coupons/${id}`, {
+      method: 'DELETE',
+    });
+  },
+};
+
+export const reviewsApi = {
+  listByProduct(productId: string) {
+    return request<{ reviews: ProductReview[] }>(`/reviews/product/${productId}`);
+  },
+  create(productId: string, payload: { rating: number; comment: string }) {
+    return request<{ review: ProductReview }>(`/reviews/product/${productId}`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+  remove(id: string) {
+    return request<{ message: string }>(`/reviews/${id}`, {
+      method: 'DELETE',
     });
   },
 };

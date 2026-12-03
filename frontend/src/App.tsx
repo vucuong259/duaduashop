@@ -209,7 +209,7 @@ function StorefrontApp() {
           </>
         )}
 
-        {activeView === 'orders' && <OrdersView />}
+        {activeView === 'orders' && <OrdersView onOrderCancelled={fetchProducts} />}
 
         {activeView === 'admin' && (
           <AdminView
@@ -234,6 +234,7 @@ function StorefrontApp() {
         product={selectedProduct}
         onClose={() => setSelectedProduct(null)}
         onAddedToCart={(name) => showToast(`Đã thêm "${name}" vào giỏ hàng`)}
+        onReviewSubmitted={fetchProducts}
       />
 
       <CartDrawer

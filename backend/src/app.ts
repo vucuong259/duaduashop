@@ -1,49 +1,39 @@
 import cors from 'cors';
-import express, { NextFunction, Request, Response } from 'express';
+import express from 'express';
+import { AppModule } from './app.module';
 import { getDatabaseStatus } from './config/database';
-import adminRoutes from './routes/admin';
-import authRoutes from './routes/auth';
-import landingPageRoutes from './routes/landingPages';
-import orderRoutes from './routes/orders';
-import productRoutes from './routes/products';
+import { AppFactory } from './core';
 
-const app = express();
-app.set('trust proxy', 1);
+export function createApplication() {
+  const app = AppFactory.createBaseExpressApp();
 
-const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173')
-  .split(',')
-  .map((origin) => origin.trim());
+  const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173')
+    .split(',')
+    .map((origin) => origin.trim());
 
-app.use(
-  cors({
-    origin: allowedOrigins,
-    credentials: true,
-  })
-);
-app.use(express.json({ limit: '1mb' }));
+  app.use(
+    cors({
+      origin: allowedOrigins,
+      credentials: true,
+    })
+  );
+  app.use(express.json({ limit: '1mb' }));
 
-app.get('/api/health', (_req, res) => {
-  res.json({
-    status: 'ok',
-    service: 'ecommerce-backend',
-    database: getDatabaseStatus(),
-    timestamp: new Date().toISOString(),
+  app.get('/api/health', (_req, res) => {
+    res.json({
+      status: 'ok',
+      service: 'ecommerce-backend',
+      architecture: 'oop-modular',
+      database: getDatabaseStatus(),
+      timestamp: new Date().toISOString(),
+    });
   });
-});
 
-app.use('/api/auth', authRoutes);
-app.use('/api/products', productRoutes);
-app.use('/api/orders', orderRoutes);
-app.use('/api/admin', adminRoutes);
-app.use('/api/landing-pages', landingPageRoutes);
+  AppFactory.mountModules(app, new AppModule());
+  AppFactory.attachNotFoundAndExceptionFilter(app);
 
-app.use((_req, res) => {
-  res.status(404).json({ message: 'API endpoint không tồn tại.' });
-});
+  return app;
+}
 
-app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
-  console.error('[Unhandled Error]', err);
-  res.status(500).json({ message: 'Lỗi hệ thống nội bộ.' });
-});
-
+const app = createApplication();
 export default app;

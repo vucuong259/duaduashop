@@ -1,5 +1,5 @@
 import mongoose, { Document, Schema } from 'mongoose';
-import { Order, OrderStatus, ShippingInfo } from '../types';
+import { Order, OrderChannel, OrderStatus, PaymentMethod, PaymentStatus, ShippingInfo } from '../types';
 
 export interface OrderItemSubdoc {
   productId: mongoose.Types.ObjectId;
@@ -12,9 +12,15 @@ export interface OrderItemSubdoc {
 export interface OrderDocument extends Document {
   orderCode: string;
   userId?: mongoose.Types.ObjectId;
+  customerProfileId?: mongoose.Types.ObjectId;
   customerEmail: string;
   shipping: ShippingInfo;
-  paymentMethod: 'cod' | 'bank_transfer';
+  channel: OrderChannel;
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
+  couponId?: mongoose.Types.ObjectId;
+  couponCode?: string;
+  discountAmount: number;
   items: OrderItemSubdoc[];
   subtotal: number;
   shippingFee: number;
@@ -50,9 +56,15 @@ const orderSchema = new Schema<OrderDocument>(
   {
     orderCode: { type: String, required: true, unique: true, index: true },
     userId: { type: Schema.Types.ObjectId, ref: 'User', index: true },
+    customerProfileId: { type: Schema.Types.ObjectId, ref: 'CustomerProfile', index: true },
     customerEmail: { type: String, required: true, lowercase: true, trim: true },
     shipping: { type: shippingSchema, required: true },
-    paymentMethod: { type: String, enum: ['cod', 'bank_transfer'], default: 'cod' },
+    channel: { type: String, enum: ['web', 'pos', 'social', 'landing_page'], default: 'web' },
+    paymentMethod: { type: String, enum: ['cod', 'bank_transfer', 'cash'], default: 'cod' },
+    paymentStatus: { type: String, enum: ['unpaid', 'paid', 'refunded'], default: 'unpaid' },
+    couponId: { type: Schema.Types.ObjectId, ref: 'Coupon', index: true },
+    couponCode: { type: String, uppercase: true, trim: true },
+    discountAmount: { type: Number, default: 0, min: 0 },
     items: { type: [orderItemSchema], required: true },
     subtotal: { type: Number, required: true, min: 0 },
     shippingFee: { type: Number, required: true, min: 0 },
@@ -73,6 +85,7 @@ export function serializeOrder(doc: OrderDocument): Order {
     id: doc._id.toString(),
     orderCode: doc.orderCode,
     userId: doc.userId?.toString(),
+    customerProfileId: doc.customerProfileId?.toString(),
     customerEmail: doc.customerEmail,
     shipping: {
       fullName: doc.shipping.fullName,
@@ -81,7 +94,12 @@ export function serializeOrder(doc: OrderDocument): Order {
       city: doc.shipping.city,
       note: doc.shipping.note,
     },
+    channel: doc.channel || 'web',
     paymentMethod: doc.paymentMethod,
+    paymentStatus: doc.paymentStatus || 'unpaid',
+    couponId: doc.couponId?.toString(),
+    couponCode: doc.couponCode,
+    discountAmount: doc.discountAmount || 0,
     items: doc.items.map((item) => ({
       productId: item.productId.toString(),
       productName: item.productName,

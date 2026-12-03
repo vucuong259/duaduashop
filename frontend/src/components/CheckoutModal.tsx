@@ -1,8 +1,8 @@
-import { CheckCircle2, X } from 'lucide-react';
+import { CheckCircle2, Tag, X } from 'lucide-react';
 import { FormEvent, useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { useCart } from '../context/CartContext';
-import { ordersApi } from '../services/api';
+import { FREE_SHIPPING_THRESHOLD, STANDARD_SHIPPING_FEE, useCart } from '../context/CartContext';
+import { couponsApi, ordersApi } from '../services/api';
 import { Order } from '../types';
 import { formatCurrency } from '../utils/format';
 
@@ -14,7 +14,7 @@ interface CheckoutModalProps {
 
 export function CheckoutModal({ open, onClose, onOrderSuccess }: CheckoutModalProps) {
   const { user } = useAuth();
-  const { items, subtotal, shippingFee, total, clearCart } = useCart();
+  const { items, subtotal, clearCart } = useCart();
 
   const [customerEmail, setCustomerEmail] = useState('');
   const [fullName, setFullName] = useState('');
@@ -23,6 +23,14 @@ export function CheckoutModal({ open, onClose, onOrderSuccess }: CheckoutModalPr
   const [city, setCity] = useState('TP. Hồ Chí Minh');
   const [note, setNote] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<'cod' | 'bank_transfer'>('cod');
+
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; discountAmount: number } | null>(
+    null
+  );
+  const [couponMessage, setCouponMessage] = useState<string | null>(null);
+  const [checkingCoupon, setCheckingCoupon] = useState(false);
+
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [completedOrder, setCompletedOrder] = useState<Order | null>(null);
@@ -38,10 +46,35 @@ export function CheckoutModal({ open, onClose, onOrderSuccess }: CheckoutModalPr
     if (!open) {
       setError(null);
       setCompletedOrder(null);
+      setCouponMessage(null);
     }
   }, [open]);
 
   if (!open) return null;
+
+  const discountAmount = appliedCoupon?.discountAmount || 0;
+  const discountedSubtotal = Math.max(0, subtotal - discountAmount);
+  const effectiveShippingFee =
+    items.length === 0 || discountedSubtotal >= FREE_SHIPPING_THRESHOLD
+      ? 0
+      : STANDARD_SHIPPING_FEE;
+  const finalTotal = discountedSubtotal + effectiveShippingFee;
+
+  async function handleApplyCoupon() {
+    if (!couponInput.trim()) return;
+    setCheckingCoupon(true);
+    setCouponMessage(null);
+    try {
+      const res = await couponsApi.validate(couponInput.trim(), subtotal);
+      setAppliedCoupon({ code: res.coupon.code, discountAmount: res.discountAmount });
+      setCouponMessage(`Áp dụng thành công mã ${res.coupon.code} (-${formatCurrency(res.discountAmount)})`);
+    } catch (err) {
+      setAppliedCoupon(null);
+      setCouponMessage(err instanceof Error ? err.message : 'Mã giảm giá không hợp lệ.');
+    } finally {
+      setCheckingCoupon(false);
+    }
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -52,13 +85,17 @@ export function CheckoutModal({ open, onClose, onOrderSuccess }: CheckoutModalPr
       const res = await ordersApi.create({
         customerEmail,
         shipping: { fullName, phone, address, city, note },
+        channel: 'web',
         paymentMethod,
+        couponCode: appliedCoupon?.code,
         items: items.map((item) => ({
           productId: item.product.id,
           quantity: item.quantity,
         })),
       });
       clearCart();
+      setAppliedCoupon(null);
+      setCouponInput('');
       setCompletedOrder(res.order);
       onOrderSuccess(res.order);
     } catch (err) {
@@ -93,6 +130,12 @@ export function CheckoutModal({ open, onClose, onOrderSuccess }: CheckoutModalPr
                   {completedOrder.shipping.address}, {completedOrder.shipping.city}
                 </span>
               </div>
+              {completedOrder.discountAmount ? (
+                <div className="summary-row">
+                  <span>Giảm giá ({completedOrder.couponCode})</span>
+                  <span>-{formatCurrency(completedOrder.discountAmount)}</span>
+                </div>
+              ) : null}
               <div className="summary-row">
                 <span>Phương thức</span>
                 <span>
@@ -106,6 +149,19 @@ export function CheckoutModal({ open, onClose, onOrderSuccess }: CheckoutModalPr
                 <span>{formatCurrency(completedOrder.total)}</span>
               </div>
             </div>
+
+            {completedOrder.paymentMethod === 'bank_transfer' && (
+              <div className="bank-transfer-box">
+                <strong>Thông tin chuyển khoản nhanh</strong>
+                <p>Ngân hàng: <strong>MB Bank</strong> • STK: <strong>090123456789</strong></p>
+                <p>Chủ TK: <strong>DUADUASHOP</strong></p>
+                <p>
+                  Nội dung CK: <code>{completedOrder.orderCode}</code> • Số tiền:{' '}
+                  <strong>{formatCurrency(completedOrder.total)}</strong>
+                </p>
+              </div>
+            )}
+
             <button type="button" className="btn btn-primary" onClick={onClose}>
               Tiếp tục mua sắm
             </button>
@@ -225,18 +281,56 @@ export function CheckoutModal({ open, onClose, onOrderSuccess }: CheckoutModalPr
                 ))}
               </ul>
 
+              <div className="coupon-box">
+                <div className="coupon-input-row">
+                  <Tag size={15} />
+                  <input
+                    placeholder="Mã giảm giá (VD: DUADUA30)"
+                    value={couponInput}
+                    onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={checkingCoupon || !couponInput.trim()}
+                    onClick={handleApplyCoupon}
+                  >
+                    {checkingCoupon ? '...' : 'Áp dụng'}
+                  </button>
+                </div>
+                {couponMessage && (
+                  <small
+                    style={{
+                      color: appliedCoupon ? 'var(--success)' : 'var(--danger)',
+                      display: 'block',
+                      marginTop: '0.35rem',
+                    }}
+                  >
+                    {couponMessage}
+                  </small>
+                )}
+              </div>
+
               <div className="checkout-totals">
                 <div className="summary-row">
                   <span>Tạm tính</span>
                   <span>{formatCurrency(subtotal)}</span>
                 </div>
+                {appliedCoupon && (
+                  <div className="summary-row" style={{ color: 'var(--success)' }}>
+                    <span>Giảm giá ({appliedCoupon.code})</span>
+                    <span>-{formatCurrency(appliedCoupon.discountAmount)}</span>
+                  </div>
+                )}
                 <div className="summary-row">
                   <span>Phí vận chuyển</span>
-                  <span>{shippingFee === 0 ? 'Miễn phí' : formatCurrency(shippingFee)}</span>
+                  <span>
+                    {effectiveShippingFee === 0 ? 'Miễn phí' : formatCurrency(effectiveShippingFee)}
+                  </span>
                 </div>
                 <div className="summary-row summary-total">
                   <span>Tổng cộng</span>
-                  <span>{formatCurrency(total)}</span>
+                  <span>{formatCurrency(finalTotal)}</span>
                 </div>
               </div>
 

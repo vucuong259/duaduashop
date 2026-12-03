@@ -2,27 +2,38 @@ import {
   AlertTriangle,
   ArrowLeft,
   Box,
+  Briefcase,
+  Boxes,
   DollarSign,
-  Eye,
+  FolderTree,
+  HeartHandshake,
   LayoutDashboard,
   LayoutTemplate,
   PackageCheck,
-  Pencil,
-  Plus,
-  Search,
   ShieldCheck,
   ShoppingBag,
-  Trash2,
+  ShoppingCart,
+  Tag,
+  TrendingUp,
+  Truck,
   Users,
+  Wallet,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { adminApi, ordersApi, productsApi } from '../services/api';
-import { AdminStats, AdminUserSummary, Order, OrderStatus, Product, UserRole } from '../types';
-import { FALLBACK_IMAGE, formatCurrency, formatDate } from '../utils/format';
+import { adminApi } from '../services/api';
+import { AdminStats, AdminUserSummary, OrderStatus, Product, UserRole } from '../types';
+import { formatCurrency, formatDate } from '../utils/format';
 import { LandingPagesPanel } from './admin/LandingPagesPanel';
-import { OrderDetailModal } from './admin/OrderDetailModal';
-import { ProductFormModal } from './admin/ProductFormModal';
+import { CouponsModule } from './admin/modules/CouponsModule';
+import { CrmModule } from './admin/modules/CrmModule';
+import { FinanceModule } from './admin/modules/FinanceModule';
+import { HrModule } from './admin/modules/HrModule';
+import { InventoryModule } from './admin/modules/InventoryModule';
+import { MasterDataModule } from './admin/modules/MasterDataModule';
+import { PurchasingModule } from './admin/modules/PurchasingModule';
+import { SalesModule } from './admin/modules/SalesModule';
+import { ShippingModule } from './admin/modules/ShippingModule';
 
 interface AdminViewProps {
   products: Product[];
@@ -33,7 +44,19 @@ interface AdminViewProps {
   onOpenLandingPage: (slug: string, queryString?: string) => void;
 }
 
-type AdminSection = 'overview' | 'products' | 'orders' | 'users' | 'landing';
+type AdminSection =
+  | 'overview'
+  | 'sales'
+  | 'inventory'
+  | 'purchasing'
+  | 'shipping'
+  | 'finance'
+  | 'crm'
+  | 'hr'
+  | 'coupons'
+  | 'landing'
+  | 'masterData'
+  | 'accounts';
 
 const ORDER_STATUSES: { value: OrderStatus; label: string }[] = [
   { value: 'pending', label: 'Chờ xác nhận' },
@@ -63,20 +86,8 @@ export function AdminView({
   const [section, setSection] = useState<AdminSection>('overview');
 
   const [stats, setStats] = useState<AdminStats | null>(null);
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [users, setUsers] = useState<AdminUserSummary[]>([]);
+  const [accounts, setAccounts] = useState<AdminUserSummary[]>([]);
   const [loadingData, setLoadingData] = useState(false);
-
-  // Product filters & modal
-  const [productSearch, setProductSearch] = useState('');
-  const [productCategory, setProductCategory] = useState('all');
-  const [productModalOpen, setProductModalOpen] = useState(false);
-  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
-
-  // Order filters & modal
-  const [orderSearch, setOrderSearch] = useState('');
-  const [orderStatusFilter, setOrderStatusFilter] = useState<OrderStatus | 'all'>('all');
-  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
 
   const loadStats = useCallback(async () => {
     setLoadingData(true);
@@ -90,25 +101,13 @@ export function AdminView({
     }
   }, [onNotify]);
 
-  const loadOrders = useCallback(async () => {
-    setLoadingData(true);
-    try {
-      const res = await ordersApi.allOrders();
-      setOrders(res.orders);
-    } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Không tải được đơn hàng.');
-    } finally {
-      setLoadingData(false);
-    }
-  }, [onNotify]);
-
-  const loadUsers = useCallback(async () => {
+  const loadAccounts = useCallback(async () => {
     setLoadingData(true);
     try {
       const res = await adminApi.users();
-      setUsers(res.users);
+      setAccounts(res.users);
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Không tải được danh sách người dùng.');
+      onNotify(err instanceof Error ? err.message : 'Không tải được danh sách tài khoản.');
     } finally {
       setLoadingData(false);
     }
@@ -118,78 +117,15 @@ export function AdminView({
     if (user?.role !== 'admin') return;
     if (section === 'overview') {
       loadStats();
-    } else if (section === 'orders') {
-      loadOrders();
-    } else if (section === 'users') {
-      loadUsers();
+    } else if (section === 'accounts') {
+      loadAccounts();
     }
-  }, [user, section, loadStats, loadOrders, loadUsers]);
-
-  const categories = useMemo(
-    () => Array.from(new Set(products.map((p) => p.category))),
-    [products]
-  );
-
-  const filteredProducts = useMemo(() => {
-    const q = productSearch.trim().toLowerCase();
-    return products.filter((p) => {
-      const matchCat = productCategory === 'all' || p.category === productCategory;
-      const matchSearch =
-        !q ||
-        p.name.toLowerCase().includes(q) ||
-        p.category.toLowerCase().includes(q);
-      return matchCat && matchSearch;
-    });
-  }, [products, productSearch, productCategory]);
-
-  const filteredOrders = useMemo(() => {
-    const q = orderSearch.trim().toLowerCase();
-    return orders.filter((o) => {
-      const matchStatus = orderStatusFilter === 'all' || o.status === orderStatusFilter;
-      const matchSearch =
-        !q ||
-        o.orderCode.toLowerCase().includes(q) ||
-        o.shipping.fullName.toLowerCase().includes(q) ||
-        o.shipping.phone.toLowerCase().includes(q) ||
-        o.customerEmail.toLowerCase().includes(q);
-      return matchStatus && matchSearch;
-    });
-  }, [orders, orderSearch, orderStatusFilter]);
-
-  async function handleDeleteProduct(product: Product) {
-    if (!window.confirm(`Bạn có chắc muốn xóa sản phẩm "${product.name}"?`)) {
-      return;
-    }
-    try {
-      await productsApi.remove(product.id);
-      onProductsChanged();
-      onNotify(`Đã xóa "${product.name}".`);
-    } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Không thể xóa sản phẩm.');
-    }
-  }
-
-  async function handleUpdateOrderStatus(orderId: string, status: OrderStatus) {
-    try {
-      const res = await ordersApi.updateStatus(orderId, status);
-      setOrders((prev) => prev.map((o) => (o.id === orderId ? res.order : o)));
-      setSelectedOrder((prev) => (prev && prev.id === orderId ? res.order : prev));
-      if (status === 'cancelled') {
-        onProductsChanged();
-      }
-      if (section === 'overview') {
-        loadStats();
-      }
-      onNotify(`Đã cập nhật trạng thái đơn ${res.order.orderCode}.`);
-    } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Không cập nhật được trạng thái.');
-    }
-  }
+  }, [user, section, loadStats, loadAccounts]);
 
   async function handleChangeUserRole(targetUser: AdminUserSummary, role: UserRole) {
     try {
       await adminApi.updateUserRole(targetUser.id, role);
-      setUsers((prev) => prev.map((u) => (u.id === targetUser.id ? { ...u, role } : u)));
+      setAccounts((prev) => prev.map((u) => (u.id === targetUser.id ? { ...u, role } : u)));
       onNotify(`Đã cập nhật quyền cho ${targetUser.name}.`);
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Không đổi được vai trò.');
@@ -228,7 +164,7 @@ export function AdminView({
         <div className="admin-sidebar-brand">
           <ShieldCheck size={20} />
           <div>
-            <strong>DuaDuaShop Admin</strong>
+            <strong>DuaDuaShop ERP</strong>
             <span>{user.name}</span>
           </div>
         </div>
@@ -242,29 +178,75 @@ export function AdminView({
             <LayoutDashboard size={17} />
             <span>Tổng quan</span>
           </button>
+
+          <div className="admin-nav-group">Bán hàng &amp; Chuỗi cung ứng</div>
           <button
             type="button"
-            className={section === 'products' ? 'active' : ''}
-            onClick={() => setSection('products')}
+            className={section === 'sales' ? 'active' : ''}
+            onClick={() => setSection('sales')}
           >
             <ShoppingBag size={17} />
-            <span>Sản phẩm ({products.length})</span>
+            <span>Quản lý bán hàng</span>
           </button>
           <button
             type="button"
-            className={section === 'orders' ? 'active' : ''}
-            onClick={() => setSection('orders')}
+            className={section === 'inventory' ? 'active' : ''}
+            onClick={() => setSection('inventory')}
           >
-            <PackageCheck size={17} />
-            <span>Đơn hàng</span>
+            <Boxes size={17} />
+            <span>Quản lý kho</span>
           </button>
           <button
             type="button"
-            className={section === 'users' ? 'active' : ''}
-            onClick={() => setSection('users')}
+            className={section === 'purchasing' ? 'active' : ''}
+            onClick={() => setSection('purchasing')}
           >
-            <Users size={17} />
-            <span>Người dùng</span>
+            <ShoppingCart size={17} />
+            <span>Quản lý mua hàng</span>
+          </button>
+          <button
+            type="button"
+            className={section === 'shipping' ? 'active' : ''}
+            onClick={() => setSection('shipping')}
+          >
+            <Truck size={17} />
+            <span>Quản lý vận chuyển</span>
+          </button>
+
+          <div className="admin-nav-group">Tài chính &amp; Con người</div>
+          <button
+            type="button"
+            className={section === 'finance' ? 'active' : ''}
+            onClick={() => setSection('finance')}
+          >
+            <Wallet size={17} />
+            <span>Kế toán tài chính</span>
+          </button>
+          <button
+            type="button"
+            className={section === 'crm' ? 'active' : ''}
+            onClick={() => setSection('crm')}
+          >
+            <HeartHandshake size={17} />
+            <span>Quản trị CRM</span>
+          </button>
+          <button
+            type="button"
+            className={section === 'hr' ? 'active' : ''}
+            onClick={() => setSection('hr')}
+          >
+            <Briefcase size={17} />
+            <span>Quản lý nhân sự</span>
+          </button>
+
+          <div className="admin-nav-group">Marketing &amp; Hệ thống</div>
+          <button
+            type="button"
+            className={section === 'coupons' ? 'active' : ''}
+            onClick={() => setSection('coupons')}
+          >
+            <Tag size={17} />
+            <span>Mã giảm giá</span>
           </button>
           <button
             type="button"
@@ -273,6 +255,22 @@ export function AdminView({
           >
             <LayoutTemplate size={17} />
             <span>Landing Page</span>
+          </button>
+          <button
+            type="button"
+            className={section === 'masterData' ? 'active' : ''}
+            onClick={() => setSection('masterData')}
+          >
+            <FolderTree size={17} />
+            <span>Danh mục chuẩn</span>
+          </button>
+          <button
+            type="button"
+            className={section === 'accounts' ? 'active' : ''}
+            onClick={() => setSection('accounts')}
+          >
+            <Users size={17} />
+            <span>Tài khoản hệ thống</span>
           </button>
         </nav>
 
@@ -287,8 +285,10 @@ export function AdminView({
           <div className="admin-section">
             <div className="section-header">
               <div>
-                <h2>Tổng quan hệ thống</h2>
-                <p className="muted-text">Theo dõi doanh thu, đơn hàng và tình trạng kho</p>
+                <h2>Tổng quan doanh nghiệp</h2>
+                <p className="muted-text">
+                  Điều phối toàn bộ Bán hàng, Kho, Mua hàng, Vận chuyển, Tài chính, CRM và Nhân sự
+                </p>
               </div>
               <button type="button" className="btn btn-secondary btn-sm" onClick={loadStats}>
                 Làm mới
@@ -306,7 +306,7 @@ export function AdminView({
                         <DollarSign size={20} />
                       </div>
                       <div>
-                        <span>Doanh thu (trừ đơn hủy)</span>
+                        <span>Doanh thu đơn hàng</span>
                         <strong>{formatCurrency(stats.activeRevenue)}</strong>
                         <small>Đã giao: {formatCurrency(stats.deliveredRevenue)}</small>
                       </div>
@@ -336,12 +336,17 @@ export function AdminView({
 
                     <div className="kpi-card">
                       <div className="kpi-icon kpi-purple">
-                        <Users size={20} />
+                        <TrendingUp size={20} />
                       </div>
                       <div>
-                        <span>Tài khoản người dùng</span>
-                        <strong>{stats.totalUsers}</strong>
-                        <small>Khách hàng & Quản trị</small>
+                        <span>Lợi nhuận tài chính</span>
+                        <strong>
+                          {formatCurrency(stats.financeSummary?.netProfit ?? 0)}
+                        </strong>
+                        <small>
+                          Thu {formatCurrency(stats.financeSummary?.totalIncome ?? 0)} • Chi{' '}
+                          {formatCurrency(stats.financeSummary?.totalExpense ?? 0)}
+                        </small>
                       </div>
                     </div>
                   </div>
@@ -362,9 +367,9 @@ export function AdminView({
                         <button
                           type="button"
                           className="link-btn"
-                          onClick={() => setSection('orders')}
+                          onClick={() => setSection('sales')}
                         >
-                          Xem tất cả
+                          Mở Quản lý bán hàng
                         </button>
                       </div>
                       {stats.recentOrders.length === 0 ? (
@@ -410,9 +415,9 @@ export function AdminView({
                         <button
                           type="button"
                           className="link-btn"
-                          onClick={() => setSection('products')}
+                          onClick={() => setSection('inventory')}
                         >
-                          Quản lý kho
+                          Mở Quản lý kho
                         </button>
                       </div>
                       {stats.lowStockProducts.length === 0 ? (
@@ -433,248 +438,128 @@ export function AdminView({
                       )}
                     </div>
                   </div>
+
+                  <div className="overview-panels" style={{ marginTop: '1.25rem' }}>
+                    <div className="admin-card">
+                      <div className="card-header-inline">
+                        <h3>Top 5 sản phẩm bán chạy</h3>
+                        <button
+                          type="button"
+                          className="link-btn"
+                          onClick={() => setSection('sales')}
+                        >
+                          Xem bán hàng
+                        </button>
+                      </div>
+                      {!stats.topProducts || stats.topProducts.length === 0 ? (
+                        <p className="muted-text">Chưa có dữ liệu bán hàng.</p>
+                      ) : (
+                        <ul className="low-stock-list">
+                          {stats.topProducts.map((tp, idx) => (
+                            <li key={tp.productId}>
+                              <span>
+                                #{idx + 1} {tp.productName} ({tp.unitsSold} sp)
+                              </span>
+                              <strong>{formatCurrency(tp.revenue)}</strong>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+
+                    <div className="admin-card">
+                      <div className="card-header-inline">
+                        <h3>Doanh thu theo kênh bán</h3>
+                        <button
+                          type="button"
+                          className="link-btn"
+                          onClick={() => setSection('finance')}
+                        >
+                          Mở Kế toán
+                        </button>
+                      </div>
+                      {!stats.revenueByChannel || stats.revenueByChannel.length === 0 ? (
+                        <p className="muted-text">Chưa có đơn hàng phát sinh doanh thu.</p>
+                      ) : (
+                        <ul className="low-stock-list">
+                          {stats.revenueByChannel.map((ch) => (
+                            <li key={ch.channel}>
+                              <span>
+                                {ch.channel === 'web'
+                                  ? 'Website'
+                                  : ch.channel === 'pos'
+                                    ? 'Tại quầy (POS)'
+                                    : ch.channel === 'social'
+                                      ? 'Zalo / Social'
+                                      : 'Landing Page'}{' '}
+                                ({ch.count} đơn)
+                              </span>
+                              <strong>{formatCurrency(ch.revenue)}</strong>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  </div>
                 </>
               )
             )}
           </div>
         )}
 
-        {section === 'products' && (
-          <div className="admin-section">
-            <div className="section-header">
-              <div>
-                <h2>Quản lý sản phẩm</h2>
-                <p className="muted-text">Thêm mới, chỉnh sửa giá, tồn kho và xóa sản phẩm</p>
-              </div>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => {
-                  setEditingProduct(null);
-                  setProductModalOpen(true);
-                }}
-              >
-                <Plus size={16} />
-                <span>Thêm sản phẩm</span>
-              </button>
-            </div>
-
-            <div className="admin-card">
-              <div className="admin-filter-bar">
-                <div className="search-box">
-                  <Search size={16} className="search-icon" />
-                  <input
-                    type="search"
-                    value={productSearch}
-                    onChange={(e) => setProductSearch(e.target.value)}
-                    placeholder="Tìm tên sản phẩm..."
-                  />
-                </div>
-                <select
-                  value={productCategory}
-                  onChange={(e) => setProductCategory(e.target.value)}
-                >
-                  <option value="all">Tất cả danh mục</option>
-                  {categories.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="table-wrap">
-                <table className="admin-table">
-                  <thead>
-                    <tr>
-                      <th>Sản phẩm</th>
-                      <th>Danh mục</th>
-                      <th>Giá bán</th>
-                      <th>Tồn kho</th>
-                      <th>Nổi bật</th>
-                      <th>Thao tác</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredProducts.map((p) => (
-                      <tr key={p.id}>
-                        <td>
-                          <div className="table-product-cell">
-                            <img
-                              src={p.imageUrl}
-                              alt={p.name}
-                              onError={(e) => {
-                                e.currentTarget.src = FALLBACK_IMAGE;
-                              }}
-                            />
-                            <div>
-                              <strong>{p.name}</strong>
-                              <small>{p.slug}</small>
-                            </div>
-                          </div>
-                        </td>
-                        <td>{p.category}</td>
-                        <td>
-                          <div>{formatCurrency(p.price)}</div>
-                          {p.originalPrice && (
-                            <small className="price-original">
-                              {formatCurrency(p.originalPrice)}
-                            </small>
-                          )}
-                        </td>
-                        <td>
-                          <span className={`stock-pill ${p.stock > 5 ? 'in-stock' : 'out-stock'}`}>
-                            {p.stock}
-                          </span>
-                        </td>
-                        <td>{p.featured ? 'Có' : '—'}</td>
-                        <td>
-                          <div className="table-actions">
-                            <button
-                              type="button"
-                              className="icon-btn"
-                              title="Chỉnh sửa"
-                              onClick={() => {
-                                setEditingProduct(p);
-                                setProductModalOpen(true);
-                              }}
-                            >
-                              <Pencil size={15} />
-                            </button>
-                            <button
-                              type="button"
-                              className="icon-btn danger"
-                              title="Xóa"
-                              onClick={() => handleDeleteProduct(p)}
-                            >
-                              <Trash2 size={15} />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
+        {section === 'sales' && (
+          <SalesModule
+            products={products}
+            onProductsChanged={onProductsChanged}
+            onNotify={onNotify}
+          />
         )}
 
-        {section === 'orders' && (
-          <div className="admin-section">
-            <div className="section-header">
-              <div>
-                <h2>Quản lý đơn hàng</h2>
-                <p className="muted-text">Xem chi tiết, lọc và cập nhật trạng thái giao hàng</p>
-              </div>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={loadOrders}>
-                Làm mới
-              </button>
-            </div>
-
-            <div className="admin-card">
-              <div className="admin-filter-bar">
-                <div className="search-box">
-                  <Search size={16} className="search-icon" />
-                  <input
-                    type="search"
-                    value={orderSearch}
-                    onChange={(e) => setOrderSearch(e.target.value)}
-                    placeholder="Tìm mã đơn, tên, SĐT, email..."
-                  />
-                </div>
-                <select
-                  value={orderStatusFilter}
-                  onChange={(e) => setOrderStatusFilter(e.target.value as OrderStatus | 'all')}
-                >
-                  <option value="all">Tất cả trạng thái</option>
-                  {ORDER_STATUSES.map((st) => (
-                    <option key={st.value} value={st.value}>
-                      {st.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {loadingData ? (
-                <p className="page-status">Đang tải đơn hàng...</p>
-              ) : filteredOrders.length === 0 ? (
-                <p className="page-status">Không có đơn hàng phù hợp.</p>
-              ) : (
-                <div className="table-wrap">
-                  <table className="admin-table">
-                    <thead>
-                      <tr>
-                        <th>Mã đơn</th>
-                        <th>Khách hàng</th>
-                        <th>Ngày đặt</th>
-                        <th>Tổng tiền</th>
-                        <th>Trạng thái</th>
-                        <th>Chi tiết</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredOrders.map((order) => (
-                        <tr key={order.id}>
-                          <td>
-                            <strong>{order.orderCode}</strong>
-                          </td>
-                          <td>
-                            <div>{order.shipping.fullName}</div>
-                            <small>{order.shipping.phone}</small>
-                          </td>
-                          <td>{formatDate(order.createdAt)}</td>
-                          <td>{formatCurrency(order.total)}</td>
-                          <td>
-                            <select
-                              value={order.status}
-                              disabled={order.status === 'cancelled'}
-                              onChange={(e) =>
-                                handleUpdateOrderStatus(order.id, e.target.value as OrderStatus)
-                              }
-                            >
-                              {ORDER_STATUSES.map((st) => (
-                                <option key={st.value} value={st.value}>
-                                  {st.label}
-                                </option>
-                              ))}
-                            </select>
-                          </td>
-                          <td>
-                            <button
-                              type="button"
-                              className="icon-btn"
-                              title="Xem chi tiết"
-                              onClick={() => setSelectedOrder(order)}
-                            >
-                              <Eye size={16} />
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          </div>
+        {section === 'inventory' && (
+          <InventoryModule onProductsChanged={onProductsChanged} onNotify={onNotify} />
         )}
 
-        {section === 'users' && (
+        {section === 'purchasing' && (
+          <PurchasingModule
+            products={products}
+            onProductsChanged={onProductsChanged}
+            onNotify={onNotify}
+          />
+        )}
+
+        {section === 'shipping' && <ShippingModule onNotify={onNotify} />}
+
+        {section === 'finance' && <FinanceModule onNotify={onNotify} />}
+
+        {section === 'crm' && <CrmModule onNotify={onNotify} />}
+
+        {section === 'hr' && <HrModule onNotify={onNotify} />}
+
+        {section === 'coupons' && <CouponsModule onNotify={onNotify} />}
+
+        {section === 'landing' && (
+          <LandingPagesPanel onNotify={onNotify} onOpenLandingPage={onOpenLandingPage} />
+        )}
+
+        {section === 'masterData' && (
+          <MasterDataModule onProductsChanged={onProductsChanged} onNotify={onNotify} />
+        )}
+
+        {section === 'accounts' && (
           <div className="admin-section">
             <div className="section-header">
               <div>
-                <h2>Quản lý người dùng</h2>
-                <p className="muted-text">Danh sách tài khoản đã đăng ký và phân quyền quản trị</p>
+                <h2>Tài khoản &amp; Phân quyền hệ thống</h2>
+                <p className="muted-text">Quản lý tài khoản đăng nhập website và quyền quản trị</p>
               </div>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={loadUsers}>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={loadAccounts}>
                 Làm mới
               </button>
             </div>
 
             <div className="admin-card">
               {loadingData ? (
-                <p className="page-status">Đang tải danh sách người dùng...</p>
+                <p className="page-status">Đang tải danh sách tài khoản...</p>
               ) : (
                 <div className="table-wrap">
                   <table className="admin-table">
@@ -689,7 +574,7 @@ export function AdminView({
                       </tr>
                     </thead>
                     <tbody>
-                      {users.map((u) => (
+                      {accounts.map((u) => (
                         <tr key={u.id}>
                           <td>
                             <strong>{u.name}</strong>
@@ -719,27 +604,7 @@ export function AdminView({
             </div>
           </div>
         )}
-
-        {section === 'landing' && (
-          <LandingPagesPanel onNotify={onNotify} onOpenLandingPage={onOpenLandingPage} />
-        )}
       </div>
-
-      <ProductFormModal
-        open={productModalOpen}
-        editingProduct={editingProduct}
-        onClose={() => setProductModalOpen(false)}
-        onSaved={(msg) => {
-          onProductsChanged();
-          onNotify(msg);
-        }}
-      />
-
-      <OrderDetailModal
-        order={selectedOrder}
-        onClose={() => setSelectedOrder(null)}
-        onStatusChange={handleUpdateOrderStatus}
-      />
     </div>
   );
 }

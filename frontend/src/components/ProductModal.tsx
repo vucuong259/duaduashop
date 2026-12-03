@@ -1,22 +1,68 @@
-import { Minus, Plus, ShoppingCart, Star, X } from 'lucide-react';
-import { useState } from 'react';
+import { MessageSquare, Minus, Plus, ShoppingCart, Star, X } from 'lucide-react';
+import { FormEvent, useEffect, useState } from 'react';
+import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
-import { Product } from '../types';
-import { FALLBACK_IMAGE, formatCurrency } from '../utils/format';
+import { reviewsApi } from '../services/api';
+import { Product, ProductReview } from '../types';
+import { FALLBACK_IMAGE, formatCurrency, formatDate } from '../utils/format';
 
 interface ProductModalProps {
   product: Product | null;
   onClose: () => void;
   onAddedToCart: (productName: string) => void;
+  onReviewSubmitted?: () => void;
 }
 
-export function ProductModal({ product, onClose, onAddedToCart }: ProductModalProps) {
+export function ProductModal({
+  product,
+  onClose,
+  onAddedToCart,
+  onReviewSubmitted,
+}: ProductModalProps) {
+  const { user } = useAuth();
   const { addItem } = useCart();
   const [quantity, setQuantity] = useState(1);
+
+  const [reviews, setReviews] = useState<ProductReview[]>([]);
+  const [loadingReviews, setLoadingReviews] = useState(false);
+  const [rating, setRating] = useState(5);
+  const [comment, setComment] = useState('');
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!product) return;
+    setQuantity(1);
+    setReviewError(null);
+    setLoadingReviews(true);
+    reviewsApi
+      .listByProduct(product.id)
+      .then((res) => setReviews(res.reviews))
+      .catch(() => setReviews([]))
+      .finally(() => setLoadingReviews(false));
+  }, [product]);
 
   if (!product) return null;
 
   const maxStock = Math.max(1, product.stock);
+
+  async function handleSubmitReview(e: FormEvent) {
+    e.preventDefault();
+    if (!product) return;
+    setSubmittingReview(true);
+    setReviewError(null);
+    try {
+      const res = await reviewsApi.create(product.id, { rating, comment });
+      setReviews((prev) => [res.review, ...prev]);
+      setComment('');
+      setRating(5);
+      onReviewSubmitted?.();
+    } catch (err) {
+      setReviewError(err instanceof Error ? err.message : 'Không gửi được đánh giá.');
+    } finally {
+      setSubmittingReview(false);
+    }
+  }
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -95,6 +141,73 @@ export function ProductModal({ product, onClose, onAddedToCart }: ProductModalPr
               </div>
             )}
           </div>
+        </div>
+
+        <div className="reviews-section">
+          <h3>
+            <MessageSquare size={17} style={{ verticalAlign: 'text-bottom' }} /> Đánh giá từ khách
+            hàng ({reviews.length})
+          </h3>
+
+          {user ? (
+            <form onSubmit={handleSubmitReview} className="review-form">
+              {reviewError && <div className="alert alert-error">{reviewError}</div>}
+              <div className="review-form-top">
+                <div className="star-picker">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      className={`star-btn ${star <= rating ? 'active' : ''}`}
+                      onClick={() => setRating(star)}
+                      aria-label={`${star} sao`}
+                    >
+                      <Star size={16} fill={star <= rating ? 'currentColor' : 'none'} />
+                    </button>
+                  ))}
+                </div>
+                <input
+                  required
+                  minLength={5}
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                  placeholder="Chia sẻ cảm nhận của bạn về sản phẩm..."
+                />
+                <button
+                  type="submit"
+                  className="btn btn-primary btn-sm"
+                  disabled={submittingReview}
+                >
+                  {submittingReview ? 'Đang gửi...' : 'Gửi đánh giá'}
+                </button>
+              </div>
+            </form>
+          ) : (
+            <p className="muted-text" style={{ marginBottom: '0.75rem' }}>
+              Đăng nhập để viết đánh giá sản phẩm.
+            </p>
+          )}
+
+          {loadingReviews ? (
+            <p className="muted-text">Đang tải đánh giá...</p>
+          ) : reviews.length === 0 ? (
+            <p className="muted-text">Chưa có đánh giá nào cho sản phẩm này.</p>
+          ) : (
+            <ul className="review-list">
+              {reviews.map((rev) => (
+                <li key={rev.id} className="review-item">
+                  <div className="review-item-header">
+                    <strong>{rev.authorName}</strong>
+                    <span className="product-rating">
+                      <Star size={13} fill="currentColor" /> {rev.rating}/5
+                    </span>
+                    <small className="muted-text">{formatDate(rev.createdAt)}</small>
+                  </div>
+                  <p>{rev.comment}</p>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </div>
     </div>

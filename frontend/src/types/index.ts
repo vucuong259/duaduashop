@@ -15,6 +15,7 @@ export interface Product {
   description: string;
   price: number;
   originalPrice?: number;
+  categoryId?: string;
   category: string;
   imageUrl: string;
   stock: number;
@@ -47,18 +48,57 @@ export interface ShippingInfo {
   note?: string;
 }
 
+export type OrderChannel = 'web' | 'pos' | 'social' | 'landing_page';
+export type PaymentMethod = 'cod' | 'bank_transfer' | 'cash';
+export type PaymentStatus = 'unpaid' | 'paid' | 'refunded';
+
 export interface Order {
   id: string;
   orderCode: string;
   userId?: string;
   customerEmail: string;
   shipping: ShippingInfo;
-  paymentMethod: 'cod' | 'bank_transfer';
+  channel?: OrderChannel;
+  paymentMethod: PaymentMethod;
+  paymentStatus?: PaymentStatus;
+  couponCode?: string;
+  discountAmount?: number;
   items: OrderItem[];
   subtotal: number;
   shippingFee: number;
   total: number;
   status: OrderStatus;
+  shipment?: {
+    trackingCode: string;
+    carrier: string;
+    status: string;
+    updatedAt: string;
+  };
+  createdAt: string;
+}
+
+export interface Coupon {
+  id: string;
+  code: string;
+  description: string;
+  discountType: 'percent' | 'fixed';
+  discountValue: number;
+  minOrderValue: number;
+  maxDiscount?: number;
+  usageLimit?: number;
+  usedCount: number;
+  active: boolean;
+  expiresAt?: string;
+  createdAt: string;
+}
+
+export interface ProductReview {
+  id: string;
+  productId: string;
+  userId?: string;
+  authorName: string;
+  rating: number;
+  comment: string;
   createdAt: string;
 }
 
@@ -77,6 +117,9 @@ export interface AdminStats {
   ordersByStatus: Record<OrderStatus, number>;
   lowStockProducts: Product[];
   recentOrders: Order[];
+  revenueByChannel?: { channel: string; count: number; revenue: number }[];
+  topProducts?: { productId: string; productName: string; unitsSold: number; revenue: number }[];
+  financeSummary?: { totalIncome: number; totalExpense: number; netProfit: number };
 }
 
 export interface LandingPage {

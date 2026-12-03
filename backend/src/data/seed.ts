@@ -1,6 +1,16 @@
 import bcrypt from 'bcryptjs';
+import mongoose from 'mongoose';
+import { CategoryModel } from '../models/Category';
+import { CouponModel } from '../models/Coupon';
+import { CustomerProfileModel } from '../models/CustomerProfile';
+import { DepartmentModel } from '../models/Department';
+import { DivisionModel } from '../models/Division';
+import { EmployeeModel } from '../models/Employee';
+import { FinanceEntryModel } from '../models/FinanceEntry';
 import { LandingPageModel } from '../models/LandingPage';
+import { OrderModel } from '../models/Order';
 import { ProductModel } from '../models/Product';
+import { SupplierModel } from '../models/Supplier';
 import { UserModel } from '../models/User';
 import { UserRole } from '../types';
 
@@ -301,5 +311,241 @@ export async function seedDatabase(): Promise<void> {
 </html>`,
     });
     console.log('Seeded sample landing page (flash-sale) into MongoDB.');
+  }
+
+  const supplierCount = await SupplierModel.countDocuments();
+  if (supplierCount === 0) {
+    await SupplierModel.insertMany([
+      {
+        name: 'Công ty TNHH Phân phối TechHub VN',
+        contactPerson: 'Trần Quốc Bảo',
+        phone: '0908111222',
+        email: 'sales@techhub.vn',
+        address: 'Quận 10, TP. Hồ Chí Minh',
+      },
+      {
+        name: 'Xưởng May & Phụ Kiện UrbanStyle',
+        contactPerson: 'Lê Thu Hà',
+        phone: '0912333444',
+        email: 'contact@urbanstyle.vn',
+        address: 'Hai Bà Trưng, Hà Nội',
+      },
+    ]);
+    console.log('Seeded default suppliers into MongoDB.');
+  }
+
+  const employeeCount = await EmployeeModel.countDocuments();
+  if (employeeCount === 0) {
+    await EmployeeModel.insertMany([
+      {
+        employeeCode: 'NV-001',
+        fullName: 'Phạm Hoàng Nam',
+        email: 'nam.pham@duaduashop.vn',
+        phone: '0903456789',
+        department: 'Quản lý',
+        position: 'Trưởng vận hành',
+        baseSalary: 18000000,
+        status: 'active',
+      },
+      {
+        employeeCode: 'NV-002',
+        fullName: 'Nguyễn Thị Lan',
+        email: 'lan.nguyen@duaduashop.vn',
+        phone: '0909876543',
+        department: 'Bán hàng',
+        position: 'Chuyên viên kinh doanh',
+        baseSalary: 11000000,
+        status: 'active',
+      },
+      {
+        employeeCode: 'NV-003',
+        fullName: 'Đỗ Minh Tuấn',
+        email: 'tuan.do@duaduashop.vn',
+        phone: '0918222333',
+        department: 'Kho vận',
+        position: 'Thủ kho & Đóng gói',
+        baseSalary: 9500000,
+        status: 'active',
+      },
+    ]);
+    console.log('Seeded default employees into MongoDB.');
+  }
+
+  const financeCount = await FinanceEntryModel.countDocuments();
+  if (financeCount === 0) {
+    await FinanceEntryModel.insertMany([
+      {
+        entryCode: 'FIN-INIT01',
+        type: 'income',
+        category: 'Vốn ban đầu',
+        amount: 50000000,
+        description: 'Ngân sách vận hành cửa hàng DuaDuaShop',
+      },
+      {
+        entryCode: 'FIN-INIT02',
+        type: 'expense',
+        category: 'Vận hành',
+        amount: 3500000,
+        description: 'Chi phí thuê mặt bằng kho & đóng gói tháng hiện tại',
+      },
+    ]);
+    console.log('Seeded initial finance entries into MongoDB.');
+  }
+
+  const couponCount = await CouponModel.countDocuments();
+  if (couponCount === 0) {
+    await CouponModel.insertMany([
+      {
+        code: 'DUADUA30',
+        description: 'Giảm 30% tối đa 300.000đ cho đơn từ 500.000đ (Flash Sale)',
+        discountType: 'percent',
+        discountValue: 30,
+        minOrderValue: 500000,
+        maxDiscount: 300000,
+        usageLimit: 200,
+        active: true,
+      },
+      {
+        code: 'GIAM50K',
+        description: 'Giảm thẳng 50.000đ cho đơn từ 300.000đ',
+        discountType: 'fixed',
+        discountValue: 50000,
+        minOrderValue: 300000,
+        active: true,
+      },
+    ]);
+    console.log('Seeded default coupons (DUADUA30, GIAM50K) into MongoDB.');
+  }
+
+  // --- Seed Master Data: Categories, Departments, Divisions ---
+  const categoryCount = await CategoryModel.countDocuments();
+  if (categoryCount === 0) {
+    await CategoryModel.insertMany([
+      { name: 'Điện tử', slug: 'dien-tu', description: 'Thiết bị công nghệ, âm thanh, bàn phím' },
+      { name: 'Phụ kiện', slug: 'phu-kien', description: 'Đồng hồ, kính mát, phụ kiện cá nhân' },
+      { name: 'Thời trang', slug: 'thoi-trang', description: 'Balo, giày dép, trang phục' },
+      { name: 'Gia dụng', slug: 'gia-dung', description: 'Đồ dùng học tập, gia đình thông minh' },
+    ]);
+    console.log('Seeded default categories into MongoDB.');
+  }
+
+  const departmentCount = await DepartmentModel.countDocuments();
+  if (departmentCount === 0) {
+    await DepartmentModel.insertMany([
+      { code: 'PB-QL', name: 'Quản lý', description: 'Ban điều hành và vận hành chung' },
+      { code: 'PB-BH', name: 'Bán hàng', description: 'Kinh doanh đa kênh Website, POS, Social' },
+      { code: 'PB-KHO', name: 'Kho vận', description: 'Quản lý kho hàng, đóng gói & giao nhận' },
+      { code: 'PB-KT', name: 'Kế toán', description: 'Tài chính, thu chi, công nợ và tiền lương' },
+      { code: 'PB-CSKH', name: 'CSKH', description: 'Chăm sóc khách hàng & xử lý khiếu nại' },
+    ]);
+    console.log('Seeded default departments into MongoDB.');
+  }
+
+  const divisionCount = await DivisionModel.countDocuments();
+  if (divisionCount === 0) {
+    const depts = await DepartmentModel.find();
+    const deptByName = new Map(depts.map((d) => [d.name, d]));
+    const divisionSeeds = [
+      { code: 'BP-DH', name: 'Điều hành', dept: 'Quản lý', description: 'Ban giám đốc & quản lý vận hành' },
+      { code: 'BP-WEB', name: 'Bán hàng Online', dept: 'Bán hàng', description: 'Xử lý đơn Website & Landing Page' },
+      { code: 'BP-POS', name: 'Bán hàng Tại quầy', dept: 'Bán hàng', description: 'Bán lẻ trực tiếp tại cửa hàng' },
+      { code: 'BP-NK', name: 'Nhập kho & Kiểm kê', dept: 'Kho vận', description: 'Tiếp nhận hàng từ nhà cung cấp' },
+      { code: 'BP-GV', name: 'Đóng gói & Giao vận', dept: 'Kho vận', description: 'Bàn giao đơn cho ĐVVC' },
+      { code: 'BP-TC', name: 'Kế toán tổng hợp', dept: 'Kế toán', description: 'Theo dõi thu chi & lương' },
+      { code: 'BP-CRM', name: 'Chăm sóc VIP', dept: 'CSKH', description: 'Tư vấn & giữ chân khách hàng' },
+    ];
+
+    const docs = divisionSeeds
+      .map((item) => {
+        const dept = deptByName.get(item.dept);
+        if (!dept) return null;
+        return {
+          code: item.code,
+          name: item.name,
+          departmentId: dept._id,
+          departmentName: dept.name,
+          description: item.description,
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+
+    if (docs.length > 0) {
+      await DivisionModel.insertMany(docs);
+      console.log('Seeded default divisions into MongoDB.');
+    }
+  }
+
+  // --- Backfill foreign-key relations on existing records ---
+  const allCategories = await CategoryModel.find();
+  const catByName = new Map(allCategories.map((c) => [c.name.toLowerCase(), c]));
+  const unlinkedProducts = await ProductModel.find({ categoryId: { $exists: false } });
+  for (const prod of unlinkedProducts) {
+    let cat = catByName.get(prod.category.toLowerCase());
+    if (!cat) {
+      cat = await CategoryModel.create({
+        name: prod.category,
+        slug: prod.category.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+      });
+      catByName.set(cat.name.toLowerCase(), cat);
+    }
+    prod.categoryId = cat._id as mongoose.Types.ObjectId;
+    await prod.save();
+  }
+
+  const allDepts = await DepartmentModel.find();
+  const deptByName = new Map(allDepts.map((d) => [d.name.toLowerCase(), d]));
+  const allDivs = await DivisionModel.find();
+  const firstDivByDept = new Map<string, (typeof allDivs)[number]>();
+  for (const div of allDivs) {
+    const key = div.departmentId.toString();
+    if (!firstDivByDept.has(key)) firstDivByDept.set(key, div);
+  }
+
+  const unlinkedEmployees = await EmployeeModel.find({
+    $or: [{ departmentId: { $exists: false } }, { divisionId: { $exists: false } }],
+  });
+  for (const emp of unlinkedEmployees) {
+    const dept = deptByName.get(emp.department.toLowerCase());
+    if (dept) {
+      emp.departmentId = dept._id as mongoose.Types.ObjectId;
+      if (!emp.divisionId) {
+        const defaultDiv = firstDivByDept.get(dept._id.toString());
+        if (defaultDiv) {
+          emp.divisionId = defaultDiv._id as mongoose.Types.ObjectId;
+          emp.division = defaultDiv.name;
+        }
+      }
+      await emp.save();
+    }
+  }
+
+  const customerUsers = await UserModel.find({ role: 'customer' });
+  for (const cu of customerUsers) {
+    await CustomerProfileModel.findOneAndUpdate(
+      { email: cu.email.toLowerCase() },
+      {
+        $setOnInsert: { email: cu.email.toLowerCase(), name: cu.name },
+        $set: { userId: cu._id },
+      },
+      { upsert: true }
+    );
+  }
+
+  const unlinkedOrders = await OrderModel.find({ customerProfileId: { $exists: false } });
+  for (const ord of unlinkedOrders) {
+    const prof = await CustomerProfileModel.findOneAndUpdate(
+      { email: ord.customerEmail.toLowerCase() },
+      {
+        $setOnInsert: {
+          email: ord.customerEmail.toLowerCase(),
+          name: ord.shipping.fullName,
+          phone: ord.shipping.phone,
+        },
+        ...(ord.userId ? { $set: { userId: ord.userId } } : {}),
+      },
+      { new: true, upsert: true }
+    );
+    ord.customerProfileId = prof._id as mongoose.Types.ObjectId;
+    await ord.save();
   }
 }

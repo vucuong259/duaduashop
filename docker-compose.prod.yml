@@ -29,7 +29,7 @@ services:
       NODE_ENV: production
       PORT: 4000
       JWT_SECRET: ${JWT_SECRET}
-      CORS_ORIGIN: https://${DOMAIN},http://${DOMAIN}
+      CORS_ORIGIN: ${CORS_ORIGIN:-https://${DOMAIN},http://${DOMAIN}}
       MONGODB_URI: mongodb://${MONGO_INITDB_ROOT_USERNAME}:${MONGO_INITDB_ROOT_PASSWORD}@mongo:27017/duaduashop?authSource=admin
       ADMIN_EMAIL: ${ADMIN_EMAIL}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}

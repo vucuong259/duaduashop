@@ -1,0 +1,170 @@
+name: Build & Deploy Production
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Branch hoặc Tag cần build và deploy (mặc định nhánh hiện tại)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Kiểm tra & Build TypeScript
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout mã nguồn
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.ref || github.ref }}
+
+      - name: Cài đặt Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build Backend
+        run: |
+          npm ci --prefix backend
+          npm run build --prefix backend
+
+      - name: Build Frontend
+        run: |
+          npm ci --prefix frontend
+          npm run build --prefix frontend
+
+  build-and-push:
+    name: Build & Đẩy Docker Images lên GHCR
+    needs: verify
+    runs-on: ubuntu-latest
+    outputs:
+      release_ref: ${{ steps.meta.outputs.release_ref }}
+      target_sha: ${{ steps.meta.outputs.target_sha }}
+      backend_image: ${{ steps.meta.outputs.backend_image }}
+      frontend_image: ${{ steps.meta.outputs.frontend_image }}
+    steps:
+      - name: Checkout mã nguồn
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.ref || github.ref }}
+
+      - name: Tạo metadata cho bản phát hành
+        id: meta
+        run: |
+          REPO_LOWER="$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')"
+          RAW_REF="${{ github.event.inputs.ref || github.ref_name }}"
+          SAFE_TAG="$(echo "$RAW_REF" | tr '/' '-')"
+          TARGET_SHA="$(git rev-parse HEAD)"
+
+          echo "release_ref=$RAW_REF" >> "$GITHUB_OUTPUT"
+          echo "target_sha=$TARGET_SHA" >> "$GITHUB_OUTPUT"
+          echo "image_tag=$SAFE_TAG" >> "$GITHUB_OUTPUT"
+          echo "backend_image=ghcr.io/${REPO_LOWER}-backend:${SAFE_TAG}" >> "$GITHUB_OUTPUT"
+          echo "frontend_image=ghcr.io/${REPO_LOWER}-frontend:${SAFE_TAG}" >> "$GITHUB_OUTPUT"
+          echo "backend_latest=ghcr.io/${REPO_LOWER}-backend:latest" >> "$GITHUB_OUTPUT"
+          echo "frontend_latest=ghcr.io/${REPO_LOWER}-frontend:latest" >> "$GITHUB_OUTPUT"
+
+      - name: Thiết lập Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Đăng nhập GitHub Container Registry (GHCR)
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build và Push Backend Image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile
+          push: true
+          tags: |
+            ${{ steps.meta.outputs.backend_image }}
+            ${{ steps.meta.outputs.backend_latest }}
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,scope=backend,mode=max
+
+      - name: Build và Push Frontend Image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          file: ./frontend/Dockerfile
+          push: true
+          tags: |
+            ${{ steps.meta.outputs.frontend_image }}
+            ${{ steps.meta.outputs.frontend_latest }}
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,scope=frontend,mode=max
+
+  deploy:
+    name: Tự động Merge Production & Deploy VPS
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout toàn bộ lịch sử Git
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Tự động Merge vào nhánh production
+        env:
+          TARGET_SHA: ${{ needs.build-and-push.outputs.target_sha }}
+          RELEASE_REF: ${{ needs.build-and-push.outputs.release_ref }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git ls-remote --exit-code --heads origin production >/dev/null 2>&1; then
+            git checkout -B production origin/production
+            git merge --no-edit -m "chore(release): merge $RELEASE_REF into production" "$TARGET_SHA"
+          else
+            git checkout -B production "$TARGET_SHA"
+          fi
+
+          git push origin production
+
+      - name: Deploy bản mới lên VPS qua SSH
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          APP_DIR: ${{ secrets.VPS_APP_DIR }}
+          BACKEND_IMAGE: ${{ needs.build-and-push.outputs.backend_image }}
+          FRONTEND_IMAGE: ${{ needs.build-and-push.outputs.frontend_image }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT || '22' }}
+          envs: APP_DIR,BACKEND_IMAGE,FRONTEND_IMAGE,GHCR_USER,GHCR_TOKEN
+          script: |
+            set -euo pipefail
+            TARGET_DIR="${APP_DIR:-$HOME/duaduashop}"
+            cd "$TARGET_DIR"
+
+            git fetch origin production --tags
+            git checkout -B production origin/production
+
+            echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+
+            export BACKEND_IMAGE FRONTEND_IMAGE
+            docker compose -f docker-compose.prod.yml --env-file .env.prod pull backend frontend
+            docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --no-build --remove-orphans
+            docker image prune -f
+
+            sleep 3
+            docker compose -f docker-compose.prod.yml --env-file .env.prod ps
+            docker exec duaduashop-backend-prod node -e "fetch('http://127.0.0.1:4000/api/health').then(r => { if (!r.ok) process.exit(1); return r.text(); }).then(console.log)"

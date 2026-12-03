@@ -101,3 +101,44 @@ chmod +x scripts/backup-mongo.sh
 - **Vận chuyển:** Kết nối API GHN / GHTK / Viettel Post để tính phí ship theo địa chỉ và tạo vận đơn.
 - **Lưu trữ ảnh:** Upload ảnh sản phẩm lên Cloudflare R2 / AWS S3 thay vì dán link ngoài.
 - **Thông báo đơn hàng:** Gửi email xác nhận đơn (Resend / SMTP) hoặc thông báo qua Telegram Bot cho chủ shop khi có đơn mới.
+
+---
+
+## 7. Tự động hóa Build & Deploy khi tạo Tag (CI/CD — Không cần SSH thủ công)
+
+Workflow [.github/workflows/deploy-production.yml](.github/workflows/deploy-production.yml) đã được cấu hình sẵn. Mỗi khi bạn đẩy tag dạng `v*` (ví dụ `v1.0.1`) hoặc bấm chạy tay trên GitHub Actions:
+1. Tự động chạy `npm run build` kiểm tra lỗi TypeScript cho cả Backend & Frontend.
+2. Build Docker image và đẩy lên **GitHub Container Registry (`ghcr.io`)** (VPS không tốn RAM để build lại).
+3. Tự động **merge** commit của tag đó vào nhánh **`production`** trên GitHub.
+4. Tự động kết nối SSH vào VPS, đồng bộ code nhánh `production`, tải image mới và khởi động lại container mà giữ nguyên `.env.prod` + dữ liệu MongoDB.
+
+### Thiết lập 1 lần duy nhất
+
+#### Bước A: Tạo SSH Key riêng cho GitHub Actions trên VPS
+Chạy trên VPS:
+```bash
+ssh-keygen -t ed25519 -C "github-actions-deploy" -f ~/.ssh/github_deploy -N ""
+cat ~/.ssh/github_deploy.pub >> ~/.ssh/authorized_keys
+chmod 600 ~/.ssh/authorized_keys
+cat ~/.ssh/github_deploy
+```
+*(Copy toàn bộ nội dung từ `-----BEGIN OPENSSH PRIVATE KEY-----` đến `-----END OPENSSH PRIVATE KEY-----`.)*
+
+#### Bước B: Thêm Secrets trên GitHub Repository
+Vào repo GitHub của bạn → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**, thêm các secret sau:
+
+| Tên Secret | Giá trị |
+| :--- | :--- |
+| `VPS_HOST` | IP VPS của bạn (ví dụ `116.118.6.156`) |
+| `VPS_USER` | `root` (hoặc user chạy Docker trên VPS) |
+| `VPS_SSH_KEY` | Private key vừa copy ở Bước A |
+| `VPS_APP_DIR` | Đường dẫn thư mục dự án trên VPS (ví dụ `/root/duaduashop`) |
+| `VPS_PORT` | *(Tùy chọn)* Cổng SSH, mặc định `22` |
+
+### Cách phát hành phiên bản mới hằng ngày
+
+Sau khi đã commit code mới, bạn chỉ cần chạy 1 lệnh ở máy Mac:
+```bash
+./scripts/release.sh v1.0.1
+```
+*(Hoặc tạo Release/Tag `v1.0.1` trực tiếp trên giao diện GitHub.)* GitHub Actions sẽ tự động lo toàn bộ quá trình build, merge nhánh `production` và cập nhật website đang chạy!
